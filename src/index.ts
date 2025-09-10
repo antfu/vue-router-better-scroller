@@ -44,9 +44,11 @@ export function setupRouterScroller(router: Router, options: RouterScrollBehavio
   startTimer()
 
   // Stop saving scroll positions while the state is being manipulated by
-  // the browser/vue-router
-  window.addEventListener('popstate', () => stopTimer())
-  router.beforeResolve(() => stopTimer())
+  // the browser/vue-router. Note that we can't listen to `popstate` because
+  // vue-router also listens to it, and its listener is setup first. Listening
+  // to `popstate` here would actually handle the event after all the callbacks
+  // which is too late
+  router.beforeEach(() => stopTimer())
 
   router.afterEach((to, from, failure) => {
     if (isNavigationFailure(failure))

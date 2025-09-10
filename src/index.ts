@@ -5,6 +5,7 @@ import type { RouteLocationNormalized, RouteLocationNormalizedLoaded, Router } f
 import type { NavigationType, RouterScrollBehaviorOptions, ScrollPositionCoordinates, ScrollPositionCoordinatesGroup } from './types'
 
 const STATE_KEY = 'vueRouterScroller'
+const DEFAULT_INTERVAL = 200
 
 /**
  * Setup router scroll behavior directly with a router instance.
@@ -14,20 +15,38 @@ export function setupRouterScroller(router: Router, options: RouterScrollBehavio
     console.warn('`scrollBehavior` options in Vue Router is overwritten by `vue-router-scroller` plugin, you can remove it from createRouter()')
 
   router.options.scrollBehavior = () => {}
+  options.storeInterval = options.storeInterval ?? DEFAULT_INTERVAL
 
   const positionsMap = new Map<string, ScrollPositionCoordinatesGroup>()
+  let saveTimerId: number | null = null
 
-  // `beforeLeave` but after all other hooks
-  router.beforeResolve((to, from) => {
-    // `beforeResolve` is also called when going back in history, we ignores it
-    if (history.state?.current === to.fullPath)
+  function startTimer() {
+    if (saveTimerId !== null)
       return
 
-    const pos = capturePositions(options)
-    const key = getScrollKey(from.fullPath)
-    positionsMap.set(key, pos)
-    history.replaceState({ ...history.state, [STATE_KEY]: pos }, '')
-  })
+    // Periodically save scroll positions
+    saveTimerId = window.setInterval(() => {
+      const pos = capturePositions(options)
+      const key = getScrollKey(history.state.fullPath)
+      positionsMap.set(key, pos)
+      history.replaceState({ ...history.state, [STATE_KEY]: pos }, '')
+    }, options.storeInterval)
+  }
+
+  function stopTimer() {
+    if (saveTimerId === null)
+      return
+
+    clearInterval(saveTimerId)
+    saveTimerId = null
+  }
+
+  startTimer()
+
+  // Stop saving scroll positions while the state is being manipulated by
+  // the browser/vue-router
+  window.addEventListener('popstate', () => stopTimer())
+  router.beforeResolve(() => stopTimer())
 
   router.afterEach((to, from, failure) => {
     if (isNavigationFailure(failure))
@@ -39,6 +58,9 @@ export function setupRouterScroller(router: Router, options: RouterScrollBehavio
 
     nextTick(() => {
       applyPositions(to, from, pos, type, options)
+
+      // Safe to start storing again
+      startTimer()
     })
   })
 }

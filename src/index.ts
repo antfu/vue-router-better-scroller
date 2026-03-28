@@ -1,8 +1,17 @@
 import type { Plugin } from 'vue'
 import { nextTick } from 'vue'
+import type {
+  RouteLocationNormalized,
+  RouteLocationNormalizedLoaded,
+  Router,
+} from 'vue-router'
 import { isNavigationFailure } from 'vue-router'
-import type { RouteLocationNormalized, RouteLocationNormalizedLoaded, Router } from 'vue-router'
-import type { NavigationType, RouterScrollBehaviorOptions, ScrollPositionCoordinates, ScrollPositionCoordinatesGroup } from './types'
+import type {
+  NavigationType,
+  RouterScrollBehaviorOptions,
+  ScrollPositionCoordinates,
+  ScrollPositionCoordinatesGroup,
+} from './types'
 
 const STATE_KEY = 'vueRouterScroller'
 const DEFAULT_INTERVAL = 200
@@ -10,9 +19,15 @@ const DEFAULT_INTERVAL = 200
 /**
  * Setup router scroll behavior directly with a router instance.
  */
-export function setupRouterScroller(router: Router, options: RouterScrollBehaviorOptions) {
-  if (router.options.scrollBehavior)
-    console.warn('`scrollBehavior` options in Vue Router is overwritten by `vue-router-scroller` plugin, you can remove it from createRouter()')
+export function setupRouterScroller(
+  router: Router,
+  options: RouterScrollBehaviorOptions,
+) {
+  if (router.options.scrollBehavior) {
+    console.warn(
+      '`scrollBehavior` options in Vue Router is overwritten by `vue-router-scroller` plugin, you can remove it from createRouter()',
+    )
+  }
 
   router.options.scrollBehavior = () => {}
   options.storeInterval = options.storeInterval ?? DEFAULT_INTERVAL
@@ -20,15 +35,14 @@ export function setupRouterScroller(router: Router, options: RouterScrollBehavio
   const positionsMap = new Map<string, ScrollPositionCoordinatesGroup>()
   let saveTimerId: number | null = null
 
-  function startTimer() {
+  function startTimer(scrollKey: string) {
     if (saveTimerId !== null)
       return
 
     // Periodically save scroll positions
     saveTimerId = window.setInterval(() => {
       const pos = capturePositions(options)
-      const key = getScrollKey(history.state.fullPath)
-      positionsMap.set(key, pos)
+      positionsMap.set(scrollKey, pos)
       history.replaceState({ ...history.state, [STATE_KEY]: pos }, '')
     }, options.storeInterval)
   }
@@ -40,8 +54,6 @@ export function setupRouterScroller(router: Router, options: RouterScrollBehavio
     clearInterval(saveTimerId)
     saveTimerId = null
   }
-
-  startTimer()
 
   // Stop saving scroll positions while the state is being manipulated by
   // the browser/vue-router. Note that we can't listen to `popstate` because
@@ -62,7 +74,7 @@ export function setupRouterScroller(router: Router, options: RouterScrollBehavio
       applyPositions(to, from, pos, type, options)
 
       // Safe to start storing again
-      startTimer()
+      startTimer(key)
     })
   })
 }
@@ -84,12 +96,17 @@ export function setupRouterScroller(router: Router, options: RouterScrollBehavio
  * app.mount('#app')
  * ```
  */
-export function createRouterScroller(options: RouterScrollBehaviorOptions): Plugin {
+export function createRouterScroller(
+  options: RouterScrollBehaviorOptions,
+): Plugin {
   return {
     install(app) {
       const router = app.config.globalProperties.$router
-      if (!router)
-        throw new Error('Router instance is not found on this Vue app. This plugin should be installed after Vue Router.')
+      if (!router) {
+        throw new Error(
+          'Router instance is not found on this Vue app. This plugin should be installed after Vue Router.',
+        )
+      }
       setupRouterScroller(router, options)
     },
   }
@@ -124,8 +141,7 @@ function querySelector(name: string) {
 function getScrollPosition(el: Element | Window): ScrollPositionCoordinates {
   if (el instanceof Window)
     return { left: window.scrollX, top: window.scrollY }
-  else
-    return { left: el.scrollLeft, top: el.scrollTop }
+  else return { left: el.scrollLeft, top: el.scrollTop }
 }
 
 async function applyPositions(
@@ -164,7 +180,7 @@ async function applyPositions(
 
     element.scrollTo({
       behavior: options.behavior,
-      ...position || { top: 0, left: 0 },
+      ...(position || { top: 0, left: 0 }),
     })
   }
 }
